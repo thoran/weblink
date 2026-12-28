@@ -57,12 +57,19 @@ $ echo https://example.com | weblink --format desktop # via STDIN
 
 ### Convert
 
-The `convert` sub-command is required when converting. It will convert an existing shortcut file to another format. The source format is detected from the file extension; the target comes from `--format` or from the `--output` extension.
+The `convert` sub-command is optional. It will convert an existing shortcut file to another format. The source format is detected from the file extension; the target comes from `--format` or from the `--output` extension.
 
 ```shell
 $ weblink convert /path/to/example.webloc --format url # explicit format to STDOUT
 $ weblink convert /path/to/example.url -o example.desktop # inferred format to file
 $ cat /path/to/example.webloc | weblink convert --format desktop # via STDIN
+```
+
+Without a sub-command, an argument ending in `.desktop`, `.url`, or `.webloc` is taken for a file, and `weblink` stops if there is no such file. An address with such an ending needs its scheme, or the `generate` sub-command:
+
+```shell
+$ weblink https://example.com/a.url
+$ weblink generate example.com/a.url
 ```
 
 

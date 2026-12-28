@@ -242,6 +242,63 @@ describe 'weblink' do
     end
   end
 
+  describe 'a missing shortcut file without a sub-command' do
+    it 'stops, whichever the format' do
+      in_directory_with({}) do
+        ['missing.desktop', 'missing.url', 'missing.webloc', 'MISSING.URL', './missing.url', 'folder/missing.url'].each do |path|
+          output, status = weblink(path, '-f', 'url')
+          _(output).must_equal "File not found: #{path}\n"
+          _(status.exitstatus).must_equal 1
+        end
+      end
+    end
+
+    it 'stops where stdin is not a terminal' do
+      in_directory_with({}) do
+        output, status = weblink_with_stdin(dot_url, 'missing.webloc', '-f', 'url')
+        _(output).must_equal "File not found: missing.webloc\n"
+        _(status.exitstatus).must_equal 1
+      end
+    end
+
+    it 'leaves the output unwritten' do
+      in_directory_with({}) do
+        weblink('missing.webloc', '-o', 'example.url')
+        _(Dir.children('.')).must_be_empty
+      end
+    end
+
+    it 'suggests https:// where it could be an address' do
+      in_directory_with({}) do
+        output, status = weblink('example.com/a.url', '-f', 'url')
+        _(output).must_equal "File not found: example.com/a.url (if it's an address, begin it with https://)\n"
+        _(status.exitstatus).must_equal 1
+      end
+    end
+
+    it 'suggests nothing where the sub-command is given' do
+      in_directory_with({}) do
+        output, _ = weblink('convert', 'example.com/a.url', '-f', 'url')
+        _(output).must_equal "File not found: example.com/a.url\n"
+      end
+    end
+  end
+
+  describe 'an address which ends as a shortcut file does' do
+    it 'is generated from where it has a scheme' do
+      ['https://example.com/a.url', 'HTTPS://example.com/a.webloc', 'file:///a.desktop'].each do |address|
+        output, status = weblink(address, '-f', 'url')
+        _(output).must_equal Program::WebLink.new(address).to_url.generate
+        _(status.exitstatus).must_equal 0
+      end
+    end
+
+    it 'is generated from with the sub-command' do
+      output, _ = weblink('generate', 'example.com/a.url', '-f', 'url')
+      _(output).must_equal Program::WebLink.new('example.com/a.url').to_url.generate
+    end
+  end
+
   describe 'whitespace around an address' do
     it 'is dropped from a file holding one' do
       in_directory_with('unix.txt' => "#{url}\n", 'windows.txt' => "#{url}\r\n", 'blank_line.txt' => "#{url}\n\n") do

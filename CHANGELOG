@@ -2,6 +2,17 @@
 
 ## 20261228
 
+0.12.5: ~ command_from_argv(), + shortcut_path?(): A missing shortcut file is no longer taken for an address.
+
+1. ~ command_from_argv(): An argument ending as a shortcut file does, and without a scheme, is converted even where there's no such file, so that convert() stops upon it.
+2. + shortcut_path?()
+3. + SCHEME_PATTERN, + HOST_AND_PATH_PATTERN
+4. ~ convert(): + validate_path
+5. + validate_path(): Suggests https:// where the missing file could be an address.
+6. ~ test/weblink_test.rb: + tests for a missing file without a sub-command, and for an address which ends as a shortcut file does
+7. ~ README.md: The convert sub-command is optional. An address which ends as a shortcut file does needs its scheme, or the generate sub-command.
+8. ~ bin/weblink: /0.12.4/0.12.5/
+
 0.12.4: ~ WebLink#initialize, + validate_address(): A line ending is no longer kept in the address, nor a shortcut written without one.
 
 1. ~ WebLink#initialize: Whitespace around the address is dropped, as the line ending of a file holding one, or the carriage return of a .url file from Windows, was kept.

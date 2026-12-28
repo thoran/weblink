@@ -2,7 +2,7 @@
 # weblink
 
 # 20261228
-# 0.12.4
+# 0.12.5
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -189,6 +189,8 @@ end
 
 GENERATE_COMMAND_PATTERN = /^g(en(erate)?)?$/
 CONVERT_COMMAND_PATTERN = /^c(onv(ert)?)?$/
+SCHEME_PATTERN = /\A[a-z][a-z0-9+.-]+:/i
+HOST_AND_PATH_PATTERN = /\A[a-z0-9][^\/]*\.[^\/]+\//i
 
 def switches
   @switches ||= (
@@ -199,11 +201,16 @@ def switches
   )
 end
 
+def shortcut_path?(argument)
+  shortcut_extensions = WebLink::FORMAT_CLASSES.map(&:extension)
+  shortcut_extensions.include?(File.extname(argument).delete_prefix('.').downcase) && !argument.match?(SCHEME_PATTERN)
+end
+
 def command_from_argv
   @command ||= (
     if command_present?
       ARGV[0]
-    elsif ARGV[0] && File.exist?(ARGV[0])
+    elsif ARGV[0] && (File.exist?(ARGV[0]) || shortcut_path?(ARGV[0]))
       'convert'
     else
       'generate'
@@ -299,6 +306,14 @@ def validate_address(web_link)
   end
 end
 
+def validate_path(path)
+  unless File.exist?(path)
+    hint = " (if it's an address, begin it with https://)" if !command_present? && path.match?(HOST_AND_PATH_PATTERN)
+    $stderr.puts "File not found: #{path}#{hint}"
+    exit 1
+  end
+end
+
 def generate
   input = url_or_path
   if File.exist?(input)
@@ -322,10 +337,7 @@ def convert
       exit 1
     end
   else
-    unless File.exist?(url_or_path)
-      $stderr.puts "File not found: #{url_or_path}"
-      exit 1
-    end
+    validate_path(url_or_path)
     web_link = WebLink.load(url_or_path)
   end
   validate_address(web_link)
