@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # weblink
 
-# 20261228
-# 0.12.5
+# 20261229
+# 0.13.0
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -10,8 +10,10 @@
 #   weblink <url>                             # generate, platform format, stdout
 #   weblink <url> -f url                      # generate, explicit format, stdout
 #   weblink <url> -o example.webloc           # generate, format from extension, file
+#   weblink <url> example.webloc              # generate, format from extension, file
 #   weblink g <url>                           # generate, explicit sub-command
 #   weblink example.webloc -f desktop         # convert, explicit format
+#   weblink example.webloc example.desktop    # convert, format from extension, file
 #   weblink c example.webloc -f url           # convert, explicit sub-command
 #   cat example.txt | weblink                 # generate from stdin which contains a URL, implicit sub-command
 #   cat example.webloc | weblink              # convert from stdin, platform format
@@ -254,8 +256,16 @@ def command_present?
   )
 end
 
+def arguments
+  command_present? ? ARGV.drop(1) : ARGV
+end
+
 def argument
-  command_present? ? ARGV[1] : ARGV[0]
+  arguments[0]
+end
+
+def output_argument
+  arguments[1]
 end
 
 def from_stdin?
@@ -273,7 +283,7 @@ def url_or_path
 end
 
 def output
-  switches.output
+  switches.output || output_argument
 end
 
 def supplied_format
@@ -299,6 +309,25 @@ def format
   supplied_format || format_from_output || default_format
 end
 
+def arguments_error
+  if arguments.size > 2
+    "Too many arguments: #{arguments.drop(2).join(', ')}"
+  elsif output_argument && switches.output
+    "Output given twice: #{output_argument}, #{switches.output}"
+  elsif output_argument&.match?(SCHEME_PATTERN)
+    "Output is an address: #{output_argument}"
+  elsif output_argument && File.exist?(output_argument)
+    "Output already exists: #{output_argument} (use --output to overwrite it)"
+  end
+end
+
+def validate_arguments
+  if arguments_error
+    $stderr.puts arguments_error
+    exit 1
+  end
+end
+
 def validate_address(web_link)
   if web_link.url.empty?
     $stderr.puts "No address given"
@@ -322,7 +351,7 @@ def generate
   web_link = WebLink.new(input)
   validate_address(web_link)
   dot_file = web_link.send("to_#{format}")
-  if switches.output
+  if output
     File.write(output, dot_file.generate)
   else
     puts dot_file.generate
@@ -342,7 +371,7 @@ def convert
   end
   validate_address(web_link)
   dot_file = web_link.send("to_#{format}")
-  if switches.output
+  if output
     File.write(output, dot_file.generate)
   else
     puts dot_file.generate
@@ -351,10 +380,10 @@ end
 
 def main
   switches
+  validate_arguments
   case command
   when GENERATE_COMMAND_PATTERN; generate
   when CONVERT_COMMAND_PATTERN; convert
-  else; generate
   end
 end
 

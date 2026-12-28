@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 20261229
+
+0.13.0: + output_argument(): The file to write can be given as a second argument, as well as with --output.
+
+1. ~ main(): + validate_arguments; - else, since command() always gives one sub-command or the other.
+2. + validate_arguments(), + arguments_error(): Stop upon a third argument, an output given both ways, or a second argument which is an address or an existing file, as weblink *.webloc would otherwise overwrite one shortcut with another.
+3. + arguments(), + output_argument()
+4. ~ argument(): Use arguments().
+5. ~ output(): Use output_argument() where there's no --output.
+6. ~ generate(), ~ convert(): Use output() instead of switches.output.
+7. ~ test/weblink_test.rb: + tests for a second argument, for a third, and for --output overwriting
+8. ~ README.md: + the output as a second argument
+9. ~ bin/weblink: /0.12.5/0.13.0/
+
 ## 20261228
 
 0.12.5: ~ command_from_argv(), + shortcut_path?(): A missing shortcut file is no longer taken for an address.

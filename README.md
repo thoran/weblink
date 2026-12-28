@@ -39,29 +39,31 @@ $ brew install thoran/tap/weblink
 The general form is:
 
 ```
-weblink [g(en(erate))|c(on(vert))] [--format FORMAT] [--output PATH] [URL_OR_PATH]
+weblink [g(en(erate))|c(on(vert))] [--format FORMAT] [--output PATH] [URL_OR_PATH [OUTPUT_PATH]]
 ```
 
-The `generate` and `convert` sub-commands can be abbreviated. Input can be supplied as an argument or piped in on STDIN, which is read only where there is no argument. Output goes to STDOUT by default, or to a file when `--output` is given.
+The `generate` and `convert` sub-commands can be abbreviated. Input can be supplied as an argument or piped in on STDIN, which is read only where there is no argument. Output goes to STDOUT by default, or to a file when one is given, either as a second argument or with `--output`. An existing file is overwritten only with `--output`.
 
 ### Generate
 
-The `generate` sub-command is optional. The format defaults to whatever is native to the current OS, but can be overridden with `--format` or inferred from the extension of `--output`.
+The `generate` sub-command is optional. The format defaults to whatever is native to the current OS, but can be overridden with `--format` or inferred from the extension of the output file.
 
 ```shell
 $ weblink https://example.com # inferred format (What OS are we on?) to STDOUT
 $ weblink generate https://example.com --format url # explicit to STDOUT
 $ weblink https://example.com -o ~/Desktop/Example.webloc # inferred format to a file
+$ weblink https://example.com ~/Desktop/Example.url # to a file, as a second argument
 $ echo https://example.com | weblink --format desktop # via STDIN
 ```
 
 ### Convert
 
-The `convert` sub-command is optional. It will convert an existing shortcut file to another format. The source format is detected from the file extension; the target comes from `--format` or from the `--output` extension.
+The `convert` sub-command is optional. It will convert an existing shortcut file to another format. The source format is detected from the file extension; the target comes from `--format` or from the extension of the output file.
 
 ```shell
 $ weblink convert /path/to/example.webloc --format url # explicit format to STDOUT
 $ weblink convert /path/to/example.url -o example.desktop # inferred format to file
+$ weblink convert /path/to/example.webloc example.url # to a file, as a second argument
 $ cat /path/to/example.webloc | weblink convert --format desktop # via STDIN
 ```
 

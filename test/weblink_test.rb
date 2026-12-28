@@ -299,6 +299,90 @@ describe 'weblink' do
     end
   end
 
+  describe 'a second argument' do
+    it 'is the output when converting, with and without the sub-command' do
+      [[], ['convert']].each do |sub_command|
+        in_directory_with('example.url' => dot_url) do
+          output, status = weblink(*sub_command, 'example.url', 'example.desktop')
+          _(output).must_equal ''
+          _(status.exitstatus).must_equal 0
+          _(File.read('example.desktop')).must_equal desktop
+        end
+      end
+    end
+
+    it 'is the output when generating, with and without the sub-command' do
+      [[], ['generate']].each do |sub_command|
+        in_directory_with({}) do
+          output, status = weblink(*sub_command, url, 'example.desktop')
+          _(output).must_equal ''
+          _(status.exitstatus).must_equal 0
+          _(File.read('example.desktop')).must_equal desktop
+        end
+      end
+    end
+
+    it 'is the output where stdin is not a terminal' do
+      in_directory_with('example.url' => dot_url) do
+        weblink_with_stdin('', 'example.url', 'example.desktop')
+        _(File.read('example.desktop')).must_equal desktop
+      end
+    end
+
+    it 'gives way to --format for the format' do
+      in_directory_with({}) do
+        weblink(url, 'example.txt', '-f', 'url')
+        _(File.read('example.txt')).must_equal dot_url
+      end
+    end
+
+    it 'is refused where the file exists' do
+      in_directory_with('a.webloc' => webloc, 'b.webloc' => 'untouched') do
+        output, status = weblink('a.webloc', 'b.webloc')
+        _(output).must_equal "Output already exists: b.webloc (use --output to overwrite it)\n"
+        _(status.exitstatus).must_equal 1
+        _(File.read('b.webloc')).must_equal 'untouched'
+      end
+    end
+
+    it 'is refused where it is an address' do
+      output, status = weblink(url, 'https://example.com/b.url')
+      _(output).must_equal "Output is an address: https://example.com/b.url\n"
+      _(status.exitstatus).must_equal 1
+    end
+
+    it 'is refused beside --output' do
+      in_directory_with({}) do
+        output, status = weblink(url, 'a.url', '-o', 'b.url')
+        _(output).must_equal "Output given twice: a.url, b.url\n"
+        _(status.exitstatus).must_equal 1
+        _(Dir.children('.')).must_be_empty
+      end
+    end
+  end
+
+  describe 'a third argument' do
+    it 'is refused, with and without the sub-command' do
+      [[], ['generate'], ['convert']].each do |sub_command|
+        in_directory_with('a.url' => dot_url) do
+          output, status = weblink(*sub_command, 'a.url', 'b.url', 'c.url')
+          _(output).must_equal "Too many arguments: c.url\n"
+          _(status.exitstatus).must_equal 1
+          _(Dir.children('.')).must_equal ['a.url']
+        end
+      end
+    end
+  end
+
+  describe '--output' do
+    it 'overwrites an existing file' do
+      in_directory_with('example.url' => 'old') do
+        weblink(url, '-o', 'example.url')
+        _(File.read('example.url')).must_equal dot_url
+      end
+    end
+  end
+
   describe 'whitespace around an address' do
     it 'is dropped from a file holding one' do
       in_directory_with('unix.txt' => "#{url}\n", 'windows.txt' => "#{url}\r\n", 'blank_line.txt' => "#{url}\n\n") do
