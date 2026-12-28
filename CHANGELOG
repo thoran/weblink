@@ -2,6 +2,12 @@
 
 ## 20261228
 
+0.12.1: ~ DotWebloc#generate: Escape the address, as one containing & gave an invalid .webloc.
+
+1. ~ DotWebloc#generate: &, <, and > are escaped as XML requires.
+2. ~ test/weblink_test.rb: + tests for the escaping, the property list being valid, and an address with reserved characters surviving each format and conversion between them
+3. ~ bin/weblink: /0.12.0/0.12.1/
+
 0.12.0: + test/weblink_test.rb
 
 1. + test/weblink_test.rb: + tests for generating, parsing, and loading each format, the default format on each platform, generating and converting from an argument and from stdin, --format, --output, and the errors

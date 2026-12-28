@@ -107,6 +107,35 @@ describe 'weblink' do
     end
   end
 
+  describe 'an address with characters XML reserves' do
+    let(:url){'https://example.com/?a=1&b=<2>&c=&amp;'}
+
+    it 'is escaped in .webloc' do
+      _(webloc).must_include '<string>https://example.com/?a=1&amp;b=&lt;2&gt;&amp;c=&amp;amp;</string>'
+    end
+
+    it 'gives a valid property list' do
+      skip 'plutil is only on macOS' unless File.executable?('/usr/bin/plutil')
+      output, status = Open3.capture2e('/usr/bin/plutil', '-lint', '-', stdin_data: webloc)
+      _(status.success?).must_equal true, output
+    end
+
+    %w{desktop url webloc}.each do |format|
+      it "round-trips through .#{format}" do
+        content = web_link.send("to_#{format}").generate
+        _(Program::WebLink.parse(content, format: format)&.url).must_equal url
+      end
+    end
+
+    it 'converts from .url to .webloc and .desktop, and back' do
+      content = dot_url
+      %w{webloc desktop webloc url}.each do |format|
+        content, _ = weblink_with_stdin(content, 'convert', '-f', format)
+      end
+      _(content).must_equal dot_url
+    end
+  end
+
   describe 'the default format' do
     {'darwin24' => 'webloc', 'mingw32' => 'url', 'linux-gnu' => 'desktop', 'freebsd14' => 'desktop', 'solaris2' => 'url'}.each do |host_os, format|
       it "is .#{format} on #{host_os}" do
