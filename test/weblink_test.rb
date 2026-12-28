@@ -242,6 +242,64 @@ describe 'weblink' do
     end
   end
 
+  describe 'whitespace around an address' do
+    it 'is dropped from a file holding one' do
+      in_directory_with('unix.txt' => "#{url}\n", 'windows.txt' => "#{url}\r\n", 'blank_line.txt' => "#{url}\n\n") do
+        Dir.children('.').each do |filename|
+          output, _ = weblink('generate', filename, '-f', 'url')
+          _(output).must_equal dot_url
+        end
+      end
+    end
+
+    it 'is dropped from stdin' do
+      output, _ = weblink_with_stdin(" #{url}\n\n", '-f', 'url')
+      _(output).must_equal dot_url
+    end
+
+    it 'is dropped where a shortcut has Windows line endings' do
+      [desktop, dot_url, webloc].each do |content|
+        output, _ = weblink_with_stdin(content.gsub("\n", "\r\n"), 'convert', '-f', 'url')
+        _(output).must_equal dot_url
+      end
+    end
+
+    it 'is dropped from within a .webloc' do
+      content = webloc.sub('</string>', "\n</string>")
+      _(Program::WebLink.parse(content, format: 'webloc').url).must_equal url
+    end
+  end
+
+  describe 'an empty address' do
+    def must_be_refused(output, status)
+      _(output).must_equal "No address given\n"
+      _(status.exitstatus).must_equal 1
+    end
+
+    it 'is refused from stdin' do
+      ['', "\n"].each do |input|
+        must_be_refused(*weblink_with_stdin(input, '-f', 'url'))
+      end
+    end
+
+    it 'is refused from a file' do
+      in_directory_with('empty.txt' => '') do
+        must_be_refused(*weblink('generate', 'empty.txt', '-f', 'url'))
+      end
+    end
+
+    it 'is refused from a shortcut' do
+      must_be_refused(*weblink_with_stdin(webloc.sub(url, ''), 'convert', '-f', 'url'))
+    end
+
+    it 'leaves the output unwritten' do
+      in_directory_with({}) do
+        weblink_with_stdin('', '-o', 'example.url')
+        _(File.exist?('example.url')).must_equal false
+      end
+    end
+  end
+
   describe 'an argument where stdin is not a terminal' do
     it 'converts the path, with and without the sub-command' do
       in_directory_with('example.url' => dot_url) do

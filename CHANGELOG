@@ -2,6 +2,14 @@
 
 ## 20261228
 
+0.12.4: ~ WebLink#initialize, + validate_address(): A line ending is no longer kept in the address, nor a shortcut written without one.
+
+1. ~ WebLink#initialize: Whitespace around the address is dropped, as the line ending of a file holding one, or the carriage return of a .url file from Windows, was kept.
+2. + validate_address(): Stops upon 'No address given' where the address is empty.
+3. ~ generate(), ~ convert(): + validate_address
+4. ~ test/weblink_test.rb: + tests for whitespace around an address, and for an empty one
+5. ~ bin/weblink: /0.12.3/0.12.4/
+
 0.12.3: ~ url_or_path(): An argument is used even where stdin is not a terminal, rather than ignored.
 
 1. + argument()

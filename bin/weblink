@@ -2,7 +2,7 @@
 # weblink
 
 # 20261228
-# 0.12.3
+# 0.12.4
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -183,7 +183,7 @@ class WebLink
   private
 
   def initialize(url)
-    @url = url
+    @url = url.to_s.strip
   end
 end
 
@@ -292,16 +292,25 @@ def format
   supplied_format || format_from_output || default_format
 end
 
+def validate_address(web_link)
+  if web_link.url.empty?
+    $stderr.puts "No address given"
+    exit 1
+  end
+end
+
 def generate
   input = url_or_path
   if File.exist?(input)
     input = File.read(input)
   end
-  web_link = WebLink.new(input).send("to_#{format}")
+  web_link = WebLink.new(input)
+  validate_address(web_link)
+  dot_file = web_link.send("to_#{format}")
   if switches.output
-    File.write(output, web_link.generate)
+    File.write(output, dot_file.generate)
   else
-    puts web_link.generate
+    puts dot_file.generate
   end
 end
 
@@ -319,6 +328,7 @@ def convert
     end
     web_link = WebLink.load(url_or_path)
   end
+  validate_address(web_link)
   dot_file = web_link.send("to_#{format}")
   if switches.output
     File.write(output, dot_file.generate)
