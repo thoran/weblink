@@ -94,24 +94,24 @@ web_link.to_desktop.generate
 
 ```ruby
 file = File.read('/path/to/example.desktop')
-web_link = DotDesktop.parse(file, 'desktop') # explicit format
+web_link = WebLink.parse(file, format: 'desktop') # explicit format
 # or
 web_link = WebLink.load('/path/to/example.desktop') # dispatch by file extension
-# => #<DotDesktop:>
+# => #<WebLink:>
 
 file = File.read('/path/to/example.url')
-web_link = DotUrl.parse(file, 'url') # explicit format
+web_link = WebLink.parse(file, format: 'url') # explicit format
 # or
 web_link = WebLink.load('/path/to/example.url') # dispatch by file extension
-# => #<DotUrl:>
+# => #<WebLink:>
 
 file = File.read('/path/to/example.webloc')
-web_link = DotWebloc.parse(file, 'webloc') # explicit format
+web_link = WebLink.parse(file, format: 'webloc') # explicit format
 # or
 web_link = WebLink.load('/path/to/example.webloc') # dispatch by file extension
-# => #<DotWebloc:>
+# => #<WebLink:>
 
-web_link.generate
+web_link.to_url.generate
 # => #<String:>
 ```
 

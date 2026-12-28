@@ -173,6 +173,42 @@ describe 'weblink' do
     end
   end
 
+  describe 'switches before the address or path' do
+    it 'generates' do
+      output, _ = weblink('-f', 'url', url)
+      _(output).must_equal dot_url
+    end
+
+    it 'generates with the sub-command on either side' do
+      [['g', '-f', 'url', url], ['-f', 'url', 'g', url]].each do |arguments|
+        output, _ = weblink(*arguments)
+        _(output).must_equal dot_url
+      end
+    end
+
+    it 'generates to a file' do
+      in_directory_with({}) do
+        weblink('-o', 'example.desktop', url)
+        _(File.read('example.desktop')).must_equal desktop
+      end
+    end
+
+    it 'converts, with and without the sub-command' do
+      in_directory_with('example.url' => dot_url) do
+        [['-f', 'desktop', 'example.url'], ['c', '-f', 'desktop', 'example.url'], ['-f', 'desktop', 'c', 'example.url']].each do |arguments|
+          output, _ = weblink(*arguments)
+          _(output).must_equal desktop
+        end
+      end
+    end
+
+    it 'converts stdin with the sub-command after them' do
+      output, status = weblink_with_stdin('nothing here', '-f', 'url', 'convert')
+      _(output).must_equal "Could not parse input\n"
+      _(status.exitstatus).must_equal 1
+    end
+  end
+
   describe 'converting a file' do
     it 'converts an existing file without a sub-command' do
       in_directory_with('example.url' => dot_url) do

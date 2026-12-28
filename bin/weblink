@@ -2,7 +2,7 @@
 # weblink
 
 # 20261228
-# 0.12.1
+# 0.12.2
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -326,6 +326,7 @@ def convert
 end
 
 def main
+  switches
   case command
   when GENERATE_COMMAND_PATTERN; generate
   when CONVERT_COMMAND_PATTERN; convert
