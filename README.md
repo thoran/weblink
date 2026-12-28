@@ -42,7 +42,7 @@ The general form is:
 weblink [g(en(erate))|c(on(vert))] [--format FORMAT] [--output PATH] [URL_OR_PATH]
 ```
 
-The `generate` and `convert` sub-commands can be abbreviated. Input can be supplied as an argument or piped in on STDIN. Output goes to STDOUT by default, or to a file when `--output` is given.
+The `generate` and `convert` sub-commands can be abbreviated. Input can be supplied as an argument or piped in on STDIN, which is read only where there is no argument. Output goes to STDOUT by default, or to a file when `--output` is given.
 
 ### Generate
 

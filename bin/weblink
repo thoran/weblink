@@ -2,7 +2,7 @@
 # weblink
 
 # 20261228
-# 0.12.2
+# 0.12.3
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -232,10 +232,10 @@ end
 
 def command
   @command ||= (
-    if $stdin.tty?
-      command_from_argv
-    else
+    if from_stdin?
       command_from_stdin
+    else
+      command_from_argv
     end
   )
 end
@@ -247,6 +247,14 @@ def command_present?
   )
 end
 
+def argument
+  command_present? ? ARGV[1] : ARGV[0]
+end
+
+def from_stdin?
+  !argument && !$stdin.tty?
+end
+
 def stdin_content
   @stdin_content ||= (
     $stdin.read.chomp unless $stdin.tty?
@@ -254,13 +262,7 @@ def stdin_content
 end
 
 def url_or_path
-  @url_or_path ||= (
-    if $stdin.tty?
-      command_present? ? ARGV[1] : ARGV[0]
-    else
-      stdin_content
-    end
-  )
+  @url_or_path ||= argument || stdin_content
 end
 
 def output
@@ -304,18 +306,18 @@ def generate
 end
 
 def convert
-  if $stdin.tty?
-    unless File.exist?(url_or_path)
-      $stderr.puts "File not found: #{url_or_path}"
-      exit 1
-    end
-    web_link = WebLink.load(url_or_path)
-  else
+  if from_stdin?
     web_link = weblink_from_stdin
     unless web_link
       $stderr.puts "Could not parse input"
       exit 1
     end
+  else
+    unless File.exist?(url_or_path)
+      $stderr.puts "File not found: #{url_or_path}"
+      exit 1
+    end
+    web_link = WebLink.load(url_or_path)
   end
   dot_file = web_link.send("to_#{format}")
   if switches.output

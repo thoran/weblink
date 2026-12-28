@@ -2,6 +2,16 @@
 
 ## 20261228
 
+0.12.3: ~ url_or_path(): An argument is used even where stdin is not a terminal, rather than ignored.
+
+1. + argument()
+2. + from_stdin?(): Stdin is the input only where there's no argument and it isn't a terminal.
+3. ~ command(), ~ convert(): Use from_stdin? instead of $stdin.tty?.
+4. ~ url_or_path(): Use argument() before stdin_content().
+5. ~ test/weblink_test.rb: + tests for an argument where stdin isn't a terminal
+6. ~ README.md: Stdin is read only where there is no argument.
+7. ~ bin/weblink: /0.12.2/0.12.3/
+
 0.12.2: ~ main(): Switches given before the address or path are no longer taken for it.
 
 1. ~ main(): + switches, so that the switches are out of ARGV before command() and url_or_path() read it.

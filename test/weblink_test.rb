@@ -242,6 +242,55 @@ describe 'weblink' do
     end
   end
 
+  describe 'an argument where stdin is not a terminal' do
+    it 'converts the path, with and without the sub-command' do
+      in_directory_with('example.url' => dot_url) do
+        [['convert', 'example.url', '-f', 'desktop'], ['example.url', '-f', 'desktop']].each do |arguments|
+          output, _ = weblink_with_stdin('', *arguments)
+          _(output).must_equal desktop
+        end
+      end
+    end
+
+    it 'converts the path to a file' do
+      in_directory_with('example.url' => dot_url) do
+        weblink_with_stdin('', 'convert', 'example.url', '-o', 'example.webloc')
+        _(File.read('example.webloc')).must_equal webloc
+      end
+    end
+
+    it 'stops upon a missing file' do
+      in_directory_with({}) do
+        output, status = weblink_with_stdin('', 'convert', 'missing.url', '-f', 'desktop')
+        _(output).must_equal "File not found: missing.url\n"
+        _(status.exitstatus).must_equal 1
+      end
+    end
+
+    it 'generates from the address, with and without the sub-command' do
+      [['generate', url, '-f', 'url'], [url, '-f', 'url']].each do |arguments|
+        output, _ = weblink_with_stdin('', *arguments)
+        _(output).must_equal dot_url
+      end
+    end
+
+    it 'is preferred to what stdin holds' do
+      other = Program::WebLink.new('https://example.com/other').to_webloc.generate
+      output, _ = weblink_with_stdin(other, url, '-f', 'url')
+      _(output).must_equal dot_url
+    end
+
+    it 'is used without waiting for stdin to close' do
+      IO.pipe do |reader, _|
+        IO.popen([RbConfig.ruby, WEBLINK_PATH, url, '-f', 'url', in: reader, err: [:child, :out]]) do |io|
+          finished = io.wait_readable(10)
+          Process.kill('TERM', io.pid) unless finished
+          _(io.read).must_equal dot_url
+        end
+      end
+    end
+  end
+
   describe 'reading stdin' do
     it 'generates from an address' do
       output, _ = weblink_with_stdin("#{url}\n", '-f', 'desktop')
