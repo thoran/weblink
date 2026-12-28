@@ -1,0 +1,211 @@
+# test/weblink_test.rb
+
+require 'minitest/autorun'
+require 'open3'
+require 'pty'
+require 'rbconfig'
+require 'tmpdir'
+
+WEBLINK_PATH = File.expand_path('../bin/weblink', __dir__)
+
+# Loaded into a module because the program's own format() would otherwise replace Kernel#format.
+Program = Module.new
+load WEBLINK_PATH, Program
+
+def weblink(*arguments)
+  PTY.open do |_, terminal|
+    output = IO.popen([RbConfig.ruby, WEBLINK_PATH, *arguments, in: terminal, err: [:child, :out]], &:read)
+    [output, $?]
+  end
+end
+
+def weblink_with_stdin(input, *arguments)
+  Open3.capture2e(RbConfig.ruby, WEBLINK_PATH, *arguments, stdin_data: input)
+end
+
+def default_format_on(host_os)
+  original = RbConfig::CONFIG['host_os']
+  RbConfig::CONFIG['host_os'] = host_os
+  Object.new.extend(Program).send(:default_format)
+ensure
+  RbConfig::CONFIG['host_os'] = original
+end
+
+describe 'weblink' do
+  let(:url){'https://example.com/a?b=1'}
+  let(:web_link){Program::WebLink.new(url)}
+  let(:desktop){web_link.to_desktop.generate}
+  let(:dot_url){web_link.to_url.generate}
+  let(:webloc){web_link.to_webloc.generate}
+
+  def in_directory_with(files)
+    Dir.mktmpdir do |directory|
+      Dir.chdir(directory) do
+        files.each{|name, content| File.write(name, content)}
+        yield
+      end
+    end
+  end
+
+  describe 'the formats' do
+    it 'generates .desktop' do
+      _(desktop).must_equal <<~DESKTOP
+        [Desktop Entry]
+        Type=Link
+        Name=https://example.com/a?b=1
+        URL=https://example.com/a?b=1
+        Icon=text-html
+      DESKTOP
+    end
+
+    it 'generates .url' do
+      _(dot_url).must_equal <<~INI
+        [InternetShortcut]
+        URL=https://example.com/a?b=1
+        IconIndex=0
+      INI
+    end
+
+    it 'generates .webloc' do
+      _(webloc).must_equal <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>URL</key>
+          <string>https://example.com/a?b=1</string>
+        </dict>
+        </plist>
+      XML
+    end
+
+    it 'generates .webloc as a valid property list' do
+      skip 'plutil is only on macOS' unless File.executable?('/usr/bin/plutil')
+      output, status = Open3.capture2e('/usr/bin/plutil', '-lint', '-', stdin_data: webloc)
+      _(status.success?).must_equal true, output
+    end
+
+    %w{desktop url webloc}.each do |format|
+      it "round-trips an address through .#{format}" do
+        content = web_link.send("to_#{format}").generate
+        _(Program::WebLink.parse(content, format: format)&.url).must_equal url
+      end
+
+      it "parses content without an address as nil for .#{format}" do
+        _(Program::WebLink.parse('nothing here', format: format)).must_be_nil
+      end
+
+      it "loads .#{format} by its extension" do
+        in_directory_with("example.#{format}" => web_link.send("to_#{format}").generate) do
+          _(Program::WebLink.load("example.#{format}").url).must_equal url
+        end
+      end
+    end
+
+    it 'parses an unknown format as nil' do
+      _(Program::WebLink.parse(dot_url, format: 'txt')).must_be_nil
+    end
+  end
+
+  describe 'the default format' do
+    {'darwin24' => 'webloc', 'mingw32' => 'url', 'linux-gnu' => 'desktop', 'freebsd14' => 'desktop', 'solaris2' => 'url'}.each do |host_os, format|
+      it "is .#{format} on #{host_os}" do
+        _(default_format_on(host_os)).must_equal format
+      end
+    end
+  end
+
+  describe 'generating from an argument' do
+    it 'uses the default format without a switch' do
+      output, _ = weblink(url)
+      _(output).must_equal web_link.send("to_#{default_format_on(RbConfig::CONFIG['host_os'])}").generate
+    end
+
+    %w{g gen generate}.each do |command|
+      it "accepts #{command}" do
+        output, _ = weblink(command, url, '-f', 'url')
+        _(output).must_equal dot_url
+      end
+    end
+
+    it 'takes the format from the extension of the output, and prints nothing' do
+      in_directory_with({}) do
+        output, _ = weblink(url, '-o', 'example.desktop')
+        _(output).must_equal ''
+        _(File.read('example.desktop')).must_equal desktop
+      end
+    end
+
+    it 'prefers --format to the extension of the output' do
+      in_directory_with({}) do
+        weblink(url, '--output', 'example.desktop', '--format', 'url')
+        _(File.read('example.desktop')).must_equal dot_url
+      end
+    end
+  end
+
+  describe 'converting a file' do
+    it 'converts an existing file without a sub-command' do
+      in_directory_with('example.url' => dot_url) do
+        output, _ = weblink('example.url', '-f', 'desktop')
+        _(output).must_equal desktop
+      end
+    end
+
+    %w{c conv convert}.each do |command|
+      it "accepts #{command}" do
+        in_directory_with('example.webloc' => webloc) do
+          output, _ = weblink(command, 'example.webloc', '-f', 'url')
+          _(output).must_equal dot_url
+        end
+      end
+    end
+
+    it 'takes the format from the extension of the output' do
+      in_directory_with('example.url' => dot_url) do
+        weblink('convert', 'example.url', '-o', 'example.webloc')
+        _(File.read('example.webloc')).must_equal webloc
+      end
+    end
+
+    it 'stops upon a missing file' do
+      in_directory_with({}) do
+        output, status = weblink('convert', 'missing.url', '-f', 'desktop')
+        _(output).must_equal "File not found: missing.url\n"
+        _(status.exitstatus).must_equal 1
+      end
+    end
+  end
+
+  describe 'reading stdin' do
+    it 'generates from an address' do
+      output, _ = weblink_with_stdin("#{url}\n", '-f', 'desktop')
+      _(output).must_equal desktop
+    end
+
+    it 'generates with the sub-command' do
+      output, _ = weblink_with_stdin("#{url}\n", 'g', '-f', 'url')
+      _(output).must_equal dot_url
+    end
+
+    it 'converts each format without a sub-command' do
+      [desktop, dot_url, webloc].each do |content|
+        output, _ = weblink_with_stdin(content, '-f', 'url')
+        _(output).must_equal dot_url
+      end
+    end
+
+    it 'converts to a file with the sub-command' do
+      in_directory_with({}) do
+        weblink_with_stdin(dot_url, 'convert', '-o', 'example.webloc')
+        _(File.read('example.webloc')).must_equal webloc
+      end
+    end
+
+    it 'stops upon converting what it cannot parse' do
+      output, status = weblink_with_stdin('nothing here', 'convert', '-f', 'url')
+      _(output).must_equal "Could not parse input\n"
+      _(status.exitstatus).must_equal 1
+    end
+  end
+end

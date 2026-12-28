@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 20261228
+
+0.12.0: + test/weblink_test.rb
+
+1. + test/weblink_test.rb: + tests for generating, parsing, and loading each format, the default format on each platform, generating and converting from an argument and from stdin, --format, --output, and the errors
+2. ~ bin/weblink: /0.11.2/0.12.0/, and the date.
+
+
 ## 20260821
 
 0.11.2: + LICENSE, which the README has named without one being present.
