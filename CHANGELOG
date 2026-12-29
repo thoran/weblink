@@ -2,6 +2,17 @@
 
 ## 20261229
 
+0.13.1: ~ main(): It says what the program does, and nothing in it depends upon being called first.
+
+1. ~ main(): Validates the arguments and the input, then writes the shortcut.
+2. + arguments_without_switches(): Calls switches() itself, so that ARGV is read only once the switches are out of it.
+3. + convert?(), + shortcut_given?(), + generate_requested?(), + convert_requested?(), - command(), - command_from_argv(), - command_from_stdin(): Whether to convert is decided in convert?().
+4. /command_present?()/command_requested?()/
+5. /argument()/input_argument()/, /url_or_path()/input()/, /weblink_from_stdin()/web_link_from_piped_shortcut()/, /arguments_error()/arguments_error_message()/
+6. + web_link(), + web_link_from_address(), + web_link_from_shortcut_file(), + shortcut(), + write(), - generate(), - convert(): What the two repeated is written once.
+7. + validate_input(), + input_error_message(), + address_hint(), + stop(), - validate_address(), - validate_path()
+8. ~ bin/weblink: /0.13.0/0.13.1/
+
 0.13.0: + output_argument(): The file to write can be given as a second argument, as well as with --output.
 
 1. ~ main(): + validate_arguments; - else, since command() always gives one sub-command or the other.

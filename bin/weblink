@@ -2,7 +2,7 @@
 # weblink
 
 # 20261229
-# 0.13.0
+# 0.13.1
 
 # Description: A CLI program for generating and converting weblink or web shortcut files.
 
@@ -203,25 +203,53 @@ def switches
   )
 end
 
-def shortcut_path?(argument)
-  shortcut_extensions = WebLink::FORMAT_CLASSES.map(&:extension)
-  shortcut_extensions.include?(File.extname(argument).delete_prefix('.').downcase) && !argument.match?(SCHEME_PATTERN)
-end
-
-def command_from_argv
-  @command ||= (
-    if command_present?
-      ARGV[0]
-    elsif ARGV[0] && (File.exist?(ARGV[0]) || shortcut_path?(ARGV[0]))
-      'convert'
-    else
-      'generate'
-    end
+def arguments_without_switches
+  @arguments_without_switches ||= (
+    switches # takes them out of ARGV
+    ARGV.dup
   )
 end
 
-def weblink_from_stdin
-  @weblink_from_stdin ||= (
+def generate_requested?
+  arguments_without_switches.first&.match?(GENERATE_COMMAND_PATTERN)
+end
+
+def convert_requested?
+  arguments_without_switches.first&.match?(CONVERT_COMMAND_PATTERN)
+end
+
+def command_requested?
+  generate_requested? || convert_requested?
+end
+
+def arguments
+  command_requested? ? arguments_without_switches.drop(1) : arguments_without_switches
+end
+
+def input_argument
+  arguments[0]
+end
+
+def output_argument
+  arguments[1]
+end
+
+def from_stdin?
+  !input_argument && !$stdin.tty?
+end
+
+def stdin_content
+  @stdin_content ||= (
+    $stdin.read.chomp unless $stdin.tty?
+  )
+end
+
+def input
+  input_argument || stdin_content
+end
+
+def web_link_from_piped_shortcut
+  @web_link_from_piped_shortcut ||= (
     result = nil
     WebLink::FORMAT_CLASSES.each do |klass|
       result = klass.parse(stdin_content)
@@ -231,55 +259,41 @@ def weblink_from_stdin
   )
 end
 
-def command_from_stdin
-  if command_present?
-    ARGV[0]
+def shortcut_path?(argument)
+  shortcut_extensions = WebLink::FORMAT_CLASSES.map(&:extension)
+  shortcut_extensions.include?(File.extname(argument).delete_prefix('.').downcase) && !argument.match?(SCHEME_PATTERN)
+end
+
+def shortcut_given?
+  if from_stdin?
+    web_link_from_piped_shortcut
   else
-    weblink_from_stdin ? 'convert' : 'generate'
+    input_argument && (File.exist?(input_argument) || shortcut_path?(input_argument))
   end
 end
 
-def command
-  @command ||= (
-    if from_stdin?
-      command_from_stdin
+def convert?
+  convert_requested? || (!generate_requested? && shortcut_given?)
+end
+
+def web_link_from_address
+  WebLink.new(File.exist?(input) ? File.read(input) : input)
+end
+
+def web_link_from_shortcut_file
+  WebLink.load(input)
+end
+
+def web_link
+  @web_link ||= (
+    if !convert?
+      web_link_from_address
+    elsif from_stdin?
+      web_link_from_piped_shortcut
     else
-      command_from_argv
+      web_link_from_shortcut_file
     end
   )
-end
-
-def command_present?
-  ARGV[0] && (
-    ARGV[0].match?(GENERATE_COMMAND_PATTERN) ||
-      ARGV[0].match?(CONVERT_COMMAND_PATTERN)
-  )
-end
-
-def arguments
-  command_present? ? ARGV.drop(1) : ARGV
-end
-
-def argument
-  arguments[0]
-end
-
-def output_argument
-  arguments[1]
-end
-
-def from_stdin?
-  !argument && !$stdin.tty?
-end
-
-def stdin_content
-  @stdin_content ||= (
-    $stdin.read.chomp unless $stdin.tty?
-  )
-end
-
-def url_or_path
-  @url_or_path ||= argument || stdin_content
 end
 
 def output
@@ -309,7 +323,7 @@ def format
   supplied_format || format_from_output || default_format
 end
 
-def arguments_error
+def arguments_error_message
   if arguments.size > 2
     "Too many arguments: #{arguments.drop(2).join(', ')}"
   elsif output_argument && switches.output
@@ -321,70 +335,45 @@ def arguments_error
   end
 end
 
+def address_hint
+  " (if it's an address, begin it with https://)" if !command_requested? && input.match?(HOST_AND_PATH_PATTERN)
+end
+
+def input_error_message
+  if convert? && from_stdin? && !web_link_from_piped_shortcut
+    "Could not parse input"
+  elsif convert? && !from_stdin? && !File.exist?(input)
+    "File not found: #{input}#{address_hint}"
+  elsif web_link.url.empty?
+    "No address given"
+  end
+end
+
+def stop(message)
+  $stderr.puts message
+  exit 1
+end
+
 def validate_arguments
-  if arguments_error
-    $stderr.puts arguments_error
-    exit 1
-  end
+  stop(arguments_error_message) if arguments_error_message
 end
 
-def validate_address(web_link)
-  if web_link.url.empty?
-    $stderr.puts "No address given"
-    exit 1
-  end
+def validate_input
+  stop(input_error_message) if input_error_message
 end
 
-def validate_path(path)
-  unless File.exist?(path)
-    hint = " (if it's an address, begin it with https://)" if !command_present? && path.match?(HOST_AND_PATH_PATTERN)
-    $stderr.puts "File not found: #{path}#{hint}"
-    exit 1
-  end
+def shortcut
+  web_link.send("to_#{format}").generate
 end
 
-def generate
-  input = url_or_path
-  if File.exist?(input)
-    input = File.read(input)
-  end
-  web_link = WebLink.new(input)
-  validate_address(web_link)
-  dot_file = web_link.send("to_#{format}")
-  if output
-    File.write(output, dot_file.generate)
-  else
-    puts dot_file.generate
-  end
-end
-
-def convert
-  if from_stdin?
-    web_link = weblink_from_stdin
-    unless web_link
-      $stderr.puts "Could not parse input"
-      exit 1
-    end
-  else
-    validate_path(url_or_path)
-    web_link = WebLink.load(url_or_path)
-  end
-  validate_address(web_link)
-  dot_file = web_link.send("to_#{format}")
-  if output
-    File.write(output, dot_file.generate)
-  else
-    puts dot_file.generate
-  end
+def write(content)
+  output ? File.write(output, content) : puts(content)
 end
 
 def main
-  switches
   validate_arguments
-  case command
-  when GENERATE_COMMAND_PATTERN; generate
-  when CONVERT_COMMAND_PATTERN; convert
-  end
+  validate_input
+  write(shortcut)
 end
 
 main if __FILE__ == $0
